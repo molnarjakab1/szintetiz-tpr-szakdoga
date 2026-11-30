@@ -34,6 +34,10 @@ private:
     AdsrData filterAdsr;
     FilterData filter;
     juce::dsp::Gain<float> gain;
+
+    int currentFilterType{ 0 };
+    float currentCutoff{ 200.0f };
+    float currentResonance{ 1.0f };
     
     bool isPrepared { false };
 };
