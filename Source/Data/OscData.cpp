@@ -23,7 +23,9 @@ void OscData::setWaveType (const int choice)
         case 2:
             initialise ([](float x) { return x < 0.0f ? -1.0f : 1.0f; });
             break;
-            
+        case 3:
+            initialise([](float x) {return (2.0f / juce::MathConstants<float>::pi) * std::asin(std::sin(x)); });
+            break;
         default:
             jassertfalse;  
             break;

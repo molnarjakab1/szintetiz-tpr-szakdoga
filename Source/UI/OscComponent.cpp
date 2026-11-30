@@ -4,7 +4,7 @@
 
 OscComponent::OscComponent (juce::AudioProcessorValueTreeState& apvts, juce::String waveSelectorId, juce::String fmFreqId, juce::String fmDepthId)
 {
-    juce::StringArray choices { "Sine", "Saw", "Square" };
+    juce::StringArray choices { "Sine", "Saw", "Square", "Triangle"};
     oscWaveSelector.addItemList (choices, 1);
     addAndMakeVisible (oscWaveSelector);
     
