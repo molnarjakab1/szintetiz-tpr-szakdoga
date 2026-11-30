@@ -10,18 +10,31 @@ bool SynthVoice::canPlaySound (juce::SynthesiserSound* sound)
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound *sound, int currentPitchWheelPosition)
 {
-    osc.setWaveFrequency (midiNoteNumber);
+    adsr.reset();
+    filterAdsr.reset();
+    filter.reset();
+    osc.setWaveFrequency(midiNoteNumber);
     adsr.noteOn();
     filterAdsr.noteOn();
 }
 
 void SynthVoice::stopNote (float velocity, bool allowTailOff)
 {
-    adsr.noteOff();
-    filterAdsr.noteOff();
-    
-    if (! allowTailOff || ! adsr.isActive())
+    if (allowTailOff)
+    {
+        adsr.noteOff();
+        filterAdsr.noteOff();
+
+        if (!adsr.isActive())
+            clearCurrentNote();
+    }
+    else 
+    {
+        adsr.reset();
+        filterAdsr.reset();
         clearCurrentNote();
+    }
+    
 }
 
 void SynthVoice::controllerMoved (int controllerNumber, int newControllerValue)
@@ -47,39 +60,64 @@ void SynthVoice::prepareToPlay (double sampleRate, int samplesPerBlock, int outp
     adsr.setSampleRate (sampleRate);
     gain.prepare (spec);
     
-    gain.setGainLinear (0.3f);
+    gain.setGainLinear (0.1f);
     
     isPrepared = true;
 }
 
-void SynthVoice::renderNextBlock (juce::AudioBuffer< float > &outputBuffer, int startSample, int numSamples)
+void SynthVoice::renderNextBlock(
+    juce::AudioBuffer<float>& outputBuffer,
+    int startSample,
+    int numSamples)
 {
-    jassert (isPrepared);
-    
-    if (! isVoiceActive())
+    jassert(isPrepared);
+
+    if (!isVoiceActive() || numSamples <= 0)
         return;
-    
-    synthBuffer.setSize (outputBuffer.getNumChannels(), numSamples, false, false, true);
-    filterAdsr.applyEnvelopeToBuffer (outputBuffer, 0, numSamples);
+
+    synthBuffer.setSize(outputBuffer.getNumChannels(),
+        numSamples, false, false, true);
+
     synthBuffer.clear();
-        
-    juce::dsp::AudioBlock<float> audioBlock { synthBuffer };
-    osc.getNextAudioBlock (audioBlock);
-    adsr.applyEnvelopeToBuffer (synthBuffer, 0, synthBuffer.getNumSamples());
-    filter.process (synthBuffer);
-    gain.process (juce::dsp::ProcessContextReplacing<float> (audioBlock));
-    
-    for (int channel = 0; channel < outputBuffer.getNumChannels(); ++channel)
+
+    juce::dsp::AudioBlock<float> audioBlock{ synthBuffer };
+
+    osc.getNextAudioBlock(audioBlock);
+
+    adsr.applyEnvelopeToBuffer(synthBuffer, 0, numSamples);
+
+    float modulator = filterAdsr.getNextSample();
+
+    for (int i = 1; i < numSamples; ++i)
+        filterAdsr.getNextSample();
+
+    filter.updateParameters(modulator,
+        currentFilterType,
+        currentCutoff,
+        currentResonance);
+
+    filter.process(synthBuffer);
+
+    gain.process(
+        juce::dsp::ProcessContextReplacing<float>(audioBlock));
+
+    for (int channel = 0;
+        channel < outputBuffer.getNumChannels();
+        ++channel)
     {
-        outputBuffer.addFrom (channel, startSample, synthBuffer, channel, 0, numSamples);
-        
-        if (! adsr.isActive())
-            clearCurrentNote();
+        outputBuffer.addFrom(channel, startSample,
+            synthBuffer, channel,
+            0, numSamples);
     }
+
+    if (!adsr.isActive())
+        clearCurrentNote();
 }
 
 void SynthVoice::updateFilter (const int filterType, const float frequency, const float resonance)
 {
-    auto modulator = filterAdsr.getNextSample();
-    filter.updateParameters (modulator, filterType, frequency, resonance);
+    currentFilterType = filterType;
+    currentCutoff = frequency;
+    currentResonance = resonance;
+
 }

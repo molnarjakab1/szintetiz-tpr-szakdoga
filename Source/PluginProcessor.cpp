@@ -15,7 +15,11 @@ TapSynthAudioProcessor::TapSynthAudioProcessor()
 #endif
 {
     synth.addSound (new SynthSound());
-    synth.addVoice (new SynthVoice());
+    constexpr int maxVoices = 8;
+    for (int i = 0; i < maxVoices; ++i)
+    {
+        synth.addVoice(new SynthVoice());
+    }
 }
 
 TapSynthAudioProcessor::~TapSynthAudioProcessor()
